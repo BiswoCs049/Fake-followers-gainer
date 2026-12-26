@@ -1,0 +1,382 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net: Default deny all reads and writes
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HELPERS ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedAdmin() {
+      return isEmailVerified() &&
+             ('email' in request.auth.token) &&
+             request.auth.token.email.lower() == 'biswoprakash337@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() ||
+             (isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isBoundedStringList(arr, maxLen) {
+      return arr is list && arr.size() <= maxLen && (arr.size() == 0 || arr[0] is string);
+    }
+
+    // --- ENTITY VALIDATION HELPERS ---
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             data.email is string && data.email.size() >= 3 && data.email.size() <= 150 &&
+             data.niche is string && data.niche.size() <= 80 &&
+             data.role in ['creator', 'admin'] &&
+             data.status in ['active', 'suspended'] &&
+             data.subscriptionTier in ['free', 'pro', 'agency'] &&
+             data.aiCallsCount is int && data.aiCallsCount >= 0 && data.aiCallsCount <= 1000000 &&
+             data.connectedAccountsCount is int && data.connectedAccountsCount >= 0 && data.connectedAccountsCount <= 100 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAdminRecord(data) {
+      return data.uid is string && isValidId(data.uid) &&
+             data.email is string && data.email.size() >= 3 && data.email.size() <= 150 &&
+             data.grantedBy is string && data.grantedBy.size() >= 1 && data.grantedBy.size() <= 128 &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidInstagramAccount(data, userId) {
+      return data.userId == userId &&
+             data.igUserId is string && data.igUserId.size() >= 1 && data.igUserId.size() <= 120 &&
+             data.username is string && data.username.size() >= 1 && data.username.size() <= 60 &&
+             data.displayName is string && data.displayName.size() <= 100 &&
+             data.bio is string && data.bio.size() <= 500 &&
+             data.niche is string && data.niche.size() <= 80 &&
+             data.profilePictureUrl is string && data.profilePictureUrl.size() <= 600 &&
+             data.connectionMode in ['OAUTH', 'DEMO'] &&
+             data.connectionStatus in ['CONNECTED', 'DISCONNECTED', 'TOKEN_EXPIRING'] &&
+             data.followersCount is int && data.followersCount >= 0 &&
+             data.followingCount is int && data.followingCount >= 0 &&
+             data.mediaCount is int && data.mediaCount >= 0 &&
+             data.reach30d is int && data.reach30d >= 0 &&
+             data.impressions30d is int && data.impressions30d >= 0 &&
+             data.profileVisits30d is int && data.profileVisits30d >= 0 &&
+             data.engagementRate is number && data.engagementRate >= 0 && data.engagementRate <= 100 &&
+             data.tokenExpiresAtMillis is int && data.tokenExpiresAtMillis >= 0 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidFollowerSnapshot(data, userId) {
+      return data.userId == userId &&
+             data.accountId is string && isValidId(data.accountId) &&
+             data.dateLabel is string && data.dateLabel.size() >= 1 && data.dateLabel.size() <= 30 &&
+             data.followers is int && data.followers >= 0 &&
+             data.netGain is int &&
+             data.reach is int && data.reach >= 0 &&
+             data.impressions is int && data.impressions >= 0 &&
+             data.engagementRate is number && data.engagementRate >= 0 && data.engagementRate <= 100 &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidPostAnalytics(data, userId) {
+      return data.userId == userId &&
+             data.accountId is string && isValidId(data.accountId) &&
+             data.captionSnippet is string && data.captionSnippet.size() <= 300 &&
+             data.mediaType in ['REEL', 'CAROUSEL', 'IMAGE'] &&
+             data.likes is int && data.likes >= 0 &&
+             data.comments is int && data.comments >= 0 &&
+             data.saves is int && data.saves >= 0 &&
+             data.shares is int && data.shares >= 0 &&
+             data.reach is int && data.reach >= 0 &&
+             data.engagementRate is number && data.engagementRate >= 0 && data.engagementRate <= 100 &&
+             data.postedAtLabel is string && data.postedAtLabel.size() <= 40 &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidHashtagCollection(data, userId) {
+      return data.userId == userId &&
+             data.topic is string && data.topic.size() >= 1 && data.topic.size() <= 120 &&
+             data.niche is string && data.niche.size() <= 80 &&
+             isBoundedStringList(data.popularTags, 30) &&
+             isBoundedStringList(data.mediumTags, 30) &&
+             isBoundedStringList(data.nicheTags, 30) &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidSavedCaption(data, userId) {
+      return data.userId == userId &&
+             data.postType is string && data.postType.size() >= 1 && data.postType.size() <= 40 &&
+             data.toneStyle is string && data.toneStyle.size() >= 1 && data.toneStyle.size() <= 40 &&
+             data.topic is string && data.topic.size() >= 1 && data.topic.size() <= 160 &&
+             data.captionText is string && data.captionText.size() >= 1 && data.captionText.size() <= 2500 &&
+             data.callToAction is string && data.callToAction.size() <= 300 &&
+             isBoundedStringList(data.hashtags, 30) &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidContentCalendarItem(data, userId) {
+      return data.userId == userId &&
+             data.accountId is string && data.accountId.size() <= 128 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 140 &&
+             data.contentType in ['REEL', 'CAROUSEL', 'POST', 'STORY'] &&
+             data.scheduledDate is string && data.scheduledDate.size() >= 8 && data.scheduledDate.size() <= 20 &&
+             data.scheduledTime is string && data.scheduledTime.size() >= 4 && data.scheduledTime.size() <= 10 &&
+             data.draftCaption is string && data.draftCaption.size() <= 2500 &&
+             data.hashtagsText is string && data.hashtagsText.size() <= 800 &&
+             data.status in ['IDEA', 'DRAFT', 'SCHEDULED', 'PUBLISHED'] &&
+             data.reminderEnabled is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidCompetitorAnalysis(data, userId) {
+      return data.userId == userId &&
+             data.handle is string && data.handle.size() >= 1 && data.handle.size() <= 60 &&
+             data.publicFollowers is int && data.publicFollowers >= 0 &&
+             data.postsPerWeek is number && data.postsPerWeek >= 0 && data.postsPerWeek <= 200 &&
+             isBoundedStringList(data.categories, 10) &&
+             data.engagementObservation is string && data.engagementObservation.size() <= 600 &&
+             data.strategySuggestion is string && data.strategySuggestion.size() <= 1500 &&
+             data.dataSource in ['META_BUSINESS_DISCOVERY', 'PUBLIC_ESTIMATE_MANUAL'] &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidAppNotification(data, userId) {
+      return data.userId == userId &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 140 &&
+             data.message is string && data.message.size() >= 1 && data.message.size() <= 600 &&
+             data.category in ['REMINDER', 'GROWTH_TIP', 'SYSTEM'] &&
+             data.readFlag is bool &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidUserActivity(data, userId) {
+      return data.userId == userId &&
+             data.action is string && data.action.size() >= 1 && data.action.size() <= 100 &&
+             data.detail is string && data.detail.size() <= 400 &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidAppSettings(data) {
+      return data.maintenanceMode is bool &&
+             data.demoModeAllowed is bool &&
+             data.aiDailyQuotaLimit is int && data.aiDailyQuotaLimit >= 1 && data.aiDailyQuotaLimit <= 100000 &&
+             data.announcementBanner is string && data.announcementBanner.size() <= 300 &&
+             data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 128 &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAdminActivityLog(data) {
+      return data.adminUid is string && data.adminUid == request.auth.uid &&
+             data.adminEmail is string && data.adminEmail.size() >= 3 && data.adminEmail.size() <= 150 &&
+             data.eventType in ['USER_ACTION', 'ERROR_LOG', 'SETTINGS_CHANGE', 'SUBSCRIPTION_CHANGE'] &&
+             data.targetUserId is string && data.targetUserId.size() <= 128 &&
+             data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 500 &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    // --- COLLECTIONS ---
+
+    match /admins/{adminUid} {
+      allow get: if isSignedIn() && isValidId(adminUid) && (request.auth.uid == adminUid || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() &&
+                               isValidId(adminUid) &&
+                               incoming().uid == adminUid &&
+                               incoming().keys().hasAll(['uid', 'email', 'grantedBy', 'createdAt']) &&
+                               incoming().keys().hasOnly(['uid', 'email', 'grantedBy', 'createdAt']) &&
+                               isValidAdminRecord(incoming());
+      allow delete: if isAdmin() && isValidId(adminUid) && request.auth.uid != adminUid;
+    }
+
+    match /app_settings/{settingId} {
+      allow get: if isSignedIn() && settingId == 'global';
+      allow create, update: if isAdmin() &&
+                               settingId == 'global' &&
+                               incoming().keys().hasAll(['maintenanceMode', 'demoModeAllowed', 'aiDailyQuotaLimit', 'announcementBanner', 'updatedBy', 'updatedAt']) &&
+                               incoming().keys().hasOnly(['maintenanceMode', 'demoModeAllowed', 'aiDailyQuotaLimit', 'announcementBanner', 'updatedBy', 'updatedAt']) &&
+                               isValidAppSettings(incoming());
+    }
+
+    match /admin_logs/{logId} {
+      allow get: if isAdmin() && isValidId(logId);
+      allow list: if isAdmin();
+      allow create: if isAdmin() &&
+                       isValidId(logId) &&
+                       incoming().keys().hasAll(['adminUid', 'adminEmail', 'eventType', 'targetUserId', 'summary', 'createdAt']) &&
+                       incoming().keys().hasOnly(['adminUid', 'adminEmail', 'eventType', 'targetUserId', 'summary', 'createdAt']) &&
+                       isValidAdminActivityLog(incoming());
+    }
+
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().userId == userId &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'email', 'niche', 'role', 'status', 'subscriptionTier', 'aiCallsCount', 'connectedAccountsCount', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'email', 'niche', 'role', 'status', 'subscriptionTier', 'aiCallsCount', 'connectedAccountsCount', 'createdAt', 'updatedAt']) &&
+                       isValidUserProfile(incoming()) &&
+                       (incoming().role == 'creator' || isBootstrappedAdmin()) &&
+                       incoming().status == 'active' &&
+                       incoming().subscriptionTier == 'free' &&
+                       incoming().aiCallsCount == 0 &&
+                       incoming().connectedAccountsCount == 0;
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         (isOwner(userId) &&
+                          incoming().role == existing().role &&
+                          incoming().status == existing().status &&
+                          incoming().subscriptionTier == existing().subscriptionTier &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'niche', 'aiCallsCount', 'connectedAccountsCount', 'updatedAt'])) ||
+                         (isAdmin() &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'niche', 'role', 'status', 'subscriptionTier', 'aiCallsCount', 'connectedAccountsCount', 'updatedAt']))
+                       );
+
+      allow delete: if isAdmin() && isValidId(userId) && request.auth.uid != userId;
+
+      match /instagram_accounts/{accountId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(accountId);
+        allow create: if isOwner(userId) &&
+                         isValidId(accountId) &&
+                         incoming().keys().hasAll(['userId', 'igUserId', 'username', 'displayName', 'bio', 'niche', 'profilePictureUrl', 'connectionMode', 'connectionStatus', 'followersCount', 'followingCount', 'mediaCount', 'reach30d', 'impressions30d', 'profileVisits30d', 'engagementRate', 'tokenExpiresAtMillis', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'igUserId', 'username', 'displayName', 'bio', 'niche', 'profilePictureUrl', 'connectionMode', 'connectionStatus', 'followersCount', 'followingCount', 'mediaCount', 'reach30d', 'impressions30d', 'profileVisits30d', 'engagementRate', 'tokenExpiresAtMillis', 'createdAt', 'updatedAt']) &&
+                         isValidInstagramAccount(incoming(), userId);
+        allow update: if isOwner(userId) &&
+                         isValidId(accountId) &&
+                         isValidInstagramAccount(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['username', 'displayName', 'bio', 'niche', 'profilePictureUrl', 'connectionMode', 'connectionStatus', 'followersCount', 'followingCount', 'mediaCount', 'reach30d', 'impressions30d', 'profileVisits30d', 'engagementRate', 'tokenExpiresAtMillis', 'updatedAt']);
+      }
+
+      match /follower_snapshots/{snapshotId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(snapshotId);
+        allow create: if isOwner(userId) &&
+                         isValidId(snapshotId) &&
+                         incoming().keys().hasAll(['userId', 'accountId', 'dateLabel', 'followers', 'netGain', 'reach', 'impressions', 'engagementRate', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'accountId', 'dateLabel', 'followers', 'netGain', 'reach', 'impressions', 'engagementRate', 'createdAt']) &&
+                         isValidFollowerSnapshot(incoming(), userId);
+      }
+
+      match /post_analytics/{postId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(postId);
+        allow create: if isOwner(userId) &&
+                         isValidId(postId) &&
+                         incoming().keys().hasAll(['userId', 'accountId', 'captionSnippet', 'mediaType', 'likes', 'comments', 'saves', 'shares', 'reach', 'engagementRate', 'postedAtLabel', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'accountId', 'captionSnippet', 'mediaType', 'likes', 'comments', 'saves', 'shares', 'reach', 'engagementRate', 'postedAtLabel', 'createdAt']) &&
+                         isValidPostAnalytics(incoming(), userId);
+      }
+
+      match /hashtag_collections/{collectionId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(collectionId);
+        allow create: if isOwner(userId) &&
+                         isValidId(collectionId) &&
+                         incoming().keys().hasAll(['userId', 'topic', 'niche', 'popularTags', 'mediumTags', 'nicheTags', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'topic', 'niche', 'popularTags', 'mediumTags', 'nicheTags', 'createdAt']) &&
+                         isValidHashtagCollection(incoming(), userId);
+      }
+
+      match /saved_captions/{captionId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(captionId);
+        allow create: if isOwner(userId) &&
+                         isValidId(captionId) &&
+                         incoming().keys().hasAll(['userId', 'postType', 'toneStyle', 'topic', 'captionText', 'callToAction', 'hashtags', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'postType', 'toneStyle', 'topic', 'captionText', 'callToAction', 'hashtags', 'createdAt']) &&
+                         isValidSavedCaption(incoming(), userId);
+      }
+
+      match /content_calendar/{itemId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(itemId);
+        allow create: if isOwner(userId) &&
+                         isValidId(itemId) &&
+                         incoming().keys().hasAll(['userId', 'accountId', 'title', 'contentType', 'scheduledDate', 'scheduledTime', 'draftCaption', 'hashtagsText', 'status', 'reminderEnabled', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'accountId', 'title', 'contentType', 'scheduledDate', 'scheduledTime', 'draftCaption', 'hashtagsText', 'status', 'reminderEnabled', 'createdAt', 'updatedAt']) &&
+                         isValidContentCalendarItem(incoming(), userId);
+        allow update: if isOwner(userId) &&
+                         isValidId(itemId) &&
+                         isValidContentCalendarItem(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['accountId', 'title', 'contentType', 'scheduledDate', 'scheduledTime', 'draftCaption', 'hashtagsText', 'status', 'reminderEnabled', 'updatedAt']);
+      }
+
+      match /competitor_analyses/{analysisId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(analysisId);
+        allow create: if isOwner(userId) &&
+                         isValidId(analysisId) &&
+                         incoming().keys().hasAll(['userId', 'handle', 'publicFollowers', 'postsPerWeek', 'categories', 'engagementObservation', 'strategySuggestion', 'dataSource', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'handle', 'publicFollowers', 'postsPerWeek', 'categories', 'engagementObservation', 'strategySuggestion', 'dataSource', 'createdAt']) &&
+                         isValidCompetitorAnalysis(incoming(), userId);
+      }
+
+      match /notifications/{notificationId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(notificationId);
+        allow create: if isOwner(userId) &&
+                         isValidId(notificationId) &&
+                         incoming().keys().hasAll(['userId', 'title', 'message', 'category', 'readFlag', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'title', 'message', 'category', 'readFlag', 'createdAt']) &&
+                         isValidAppNotification(incoming(), userId);
+        allow update: if isOwner(userId) &&
+                         isValidId(notificationId) &&
+                         isValidAppNotification(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['readFlag']);
+      }
+
+      match /activity_logs/{logId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(logId);
+        allow create: if isOwner(userId) &&
+                         isValidId(logId) &&
+                         incoming().keys().hasAll(['userId', 'action', 'detail', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'action', 'detail', 'createdAt']) &&
+                         isValidUserActivity(incoming(), userId);
+      }
+    }
+  }
+}

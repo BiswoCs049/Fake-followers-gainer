@@ -1,0 +1,6 @@
+{
+  "name": "GramPulse",
+  "description": "Organic Instagram growth assistant with AI captions, hashtags, analytics, content calendar, and Meta Graph integration.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

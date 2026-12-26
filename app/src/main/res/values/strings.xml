@@ -1,0 +1,11 @@
+<resources>
+    <string name="app_name">GramPulse</string>
+    <string name="app_tagline">Organic Instagram Growth Assistant</string>
+    <string name="sign_in_google">Sign in with Google</string>
+    <string name="nav_dashboard">Dashboard</string>
+    <string name="nav_analyze">Analyze</string>
+    <string name="nav_ai_studio">AI Studio</string>
+    <string name="nav_planner">Planner</string>
+    <string name="nav_profile">Profile</string>
+    <string name="error_generic">Something went wrong. Please try again.</string>
+</resources>

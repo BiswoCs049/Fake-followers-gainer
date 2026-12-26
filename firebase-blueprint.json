@@ -1,0 +1,275 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Creator or administrator profile, subscription tier, and usage telemetry.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Authenticated Firebase UID." },
+        "displayName": { "type": "string", "description": "User display name." },
+        "email": { "type": "string", "description": "Normalized Google account email." },
+        "niche": { "type": "string", "description": "Creator content niche." },
+        "role": { "type": "string", "enum": ["creator", "admin"], "description": "RBAC role." },
+        "status": { "type": "string", "enum": ["active", "suspended"], "description": "Account status." },
+        "subscriptionTier": { "type": "string", "enum": ["free", "pro", "agency"], "description": "Plan tier." },
+        "aiCallsCount": { "type": "integer", "description": "Cumulative Gemini AI requests." },
+        "connectedAccountsCount": { "type": "integer", "description": "Number of connected IG accounts." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp of creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of update." }
+      },
+      "required": ["userId", "displayName", "email", "niche", "role", "status", "subscriptionTier", "aiCallsCount", "connectedAccountsCount", "createdAt", "updatedAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Trusted allowlist entry granting admin dashboard privileges.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string" },
+        "grantedBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "grantedBy", "createdAt"]
+    },
+    "InstagramAccount": {
+      "title": "InstagramAccount",
+      "description": "Connected Instagram professional account metadata (tokens kept encrypted locally).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "igUserId": { "type": "string" },
+        "username": { "type": "string" },
+        "displayName": { "type": "string" },
+        "bio": { "type": "string" },
+        "niche": { "type": "string" },
+        "profilePictureUrl": { "type": "string" },
+        "connectionMode": { "type": "string", "enum": ["OAUTH", "DEMO"] },
+        "connectionStatus": { "type": "string", "enum": ["CONNECTED", "DISCONNECTED", "TOKEN_EXPIRING"] },
+        "followersCount": { "type": "integer" },
+        "followingCount": { "type": "integer" },
+        "mediaCount": { "type": "integer" },
+        "reach30d": { "type": "integer" },
+        "impressions30d": { "type": "integer" },
+        "profileVisits30d": { "type": "integer" },
+        "engagementRate": { "type": "number" },
+        "tokenExpiresAtMillis": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "igUserId", "username", "displayName", "bio", "niche", "profilePictureUrl", "connectionMode", "connectionStatus", "followersCount", "followingCount", "mediaCount", "reach30d", "impressions30d", "profileVisits30d", "engagementRate", "tokenExpiresAtMillis", "createdAt", "updatedAt"]
+    },
+    "FollowerSnapshot": {
+      "title": "FollowerSnapshot",
+      "description": "Daily follower growth and reach performance point.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "accountId": { "type": "string" },
+        "dateLabel": { "type": "string" },
+        "followers": { "type": "integer" },
+        "netGain": { "type": "integer" },
+        "reach": { "type": "integer" },
+        "impressions": { "type": "integer" },
+        "engagementRate": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "accountId", "dateLabel", "followers", "netGain", "reach", "impressions", "engagementRate", "createdAt"]
+    },
+    "PostAnalytics": {
+      "title": "PostAnalytics",
+      "description": "Engagement metrics for an individual Instagram post or Reel.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "accountId": { "type": "string" },
+        "captionSnippet": { "type": "string" },
+        "mediaType": { "type": "string", "enum": ["REEL", "CAROUSEL", "IMAGE"] },
+        "likes": { "type": "integer" },
+        "comments": { "type": "integer" },
+        "saves": { "type": "integer" },
+        "shares": { "type": "integer" },
+        "reach": { "type": "integer" },
+        "engagementRate": { "type": "number" },
+        "postedAtLabel": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "accountId", "captionSnippet", "mediaType", "likes", "comments", "saves", "shares", "reach", "engagementRate", "postedAtLabel", "createdAt"]
+    },
+    "HashtagCollection": {
+      "title": "HashtagCollection",
+      "description": "Saved AI-generated hashtag sets grouped by reach tier.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "topic": { "type": "string" },
+        "niche": { "type": "string" },
+        "popularTags": { "type": "array" },
+        "mediumTags": { "type": "array" },
+        "nicheTags": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "topic", "niche", "popularTags", "mediumTags", "nicheTags", "createdAt"]
+    },
+    "SavedCaption": {
+      "title": "SavedCaption",
+      "description": "Saved AI-generated Instagram caption with CTA and hashtags.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "postType": { "type": "string" },
+        "toneStyle": { "type": "string" },
+        "topic": { "type": "string" },
+        "captionText": { "type": "string" },
+        "callToAction": { "type": "string" },
+        "hashtags": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "postType", "toneStyle", "topic", "captionText", "callToAction", "hashtags", "createdAt"]
+    },
+    "ContentCalendarItem": {
+      "title": "ContentCalendarItem",
+      "description": "Scheduled or drafted content item in the monthly content planner.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "accountId": { "type": "string" },
+        "title": { "type": "string" },
+        "contentType": { "type": "string", "enum": ["REEL", "CAROUSEL", "POST", "STORY"] },
+        "scheduledDate": { "type": "string" },
+        "scheduledTime": { "type": "string" },
+        "draftCaption": { "type": "string" },
+        "hashtagsText": { "type": "string" },
+        "status": { "type": "string", "enum": ["IDEA", "DRAFT", "SCHEDULED", "PUBLISHED"] },
+        "reminderEnabled": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "accountId", "title", "contentType", "scheduledDate", "scheduledTime", "draftCaption", "hashtagsText", "status", "reminderEnabled", "createdAt", "updatedAt"]
+    },
+    "CompetitorAnalysis": {
+      "title": "CompetitorAnalysis",
+      "description": "Public-only competitor benchmark and AI strategy observations.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "handle": { "type": "string" },
+        "publicFollowers": { "type": "integer" },
+        "postsPerWeek": { "type": "number" },
+        "categories": { "type": "array" },
+        "engagementObservation": { "type": "string" },
+        "strategySuggestion": { "type": "string" },
+        "dataSource": { "type": "string", "enum": ["META_BUSINESS_DISCOVERY", "PUBLIC_ESTIMATE_MANUAL"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "handle", "publicFollowers", "postsPerWeek", "categories", "engagementObservation", "strategySuggestion", "dataSource", "createdAt"]
+    },
+    "AppNotification": {
+      "title": "AppNotification",
+      "description": "In-app growth notification or publishing reminder.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "message": { "type": "string" },
+        "category": { "type": "string", "enum": ["REMINDER", "GROWTH_TIP", "SYSTEM"] },
+        "readFlag": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "message", "category", "readFlag", "createdAt"]
+    },
+    "UserActivity": {
+      "title": "UserActivity",
+      "description": "User activity history log entry.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "action": { "type": "string" },
+        "detail": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "action", "detail", "createdAt"]
+    },
+    "AppSettings": {
+      "title": "AppSettings",
+      "description": "Global application settings controlled by administrators.",
+      "type": "object",
+      "properties": {
+        "maintenanceMode": { "type": "boolean" },
+        "demoModeAllowed": { "type": "boolean" },
+        "aiDailyQuotaLimit": { "type": "integer" },
+        "announcementBanner": { "type": "string" },
+        "updatedBy": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["maintenanceMode", "demoModeAllowed", "aiDailyQuotaLimit", "announcementBanner", "updatedBy", "updatedAt"]
+    },
+    "AdminActivityLog": {
+      "title": "AdminActivityLog",
+      "description": "Immutable administrative audit and system error/health event log.",
+      "type": "object",
+      "properties": {
+        "adminUid": { "type": "string" },
+        "adminEmail": { "type": "string" },
+        "eventType": { "type": "string", "enum": ["USER_ACTION", "ERROR_LOG", "SETTINGS_CHANGE", "SUBSCRIPTION_CHANGE"] },
+        "targetUserId": { "type": "string" },
+        "summary": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["adminUid", "adminEmail", "eventType", "targetUserId", "summary", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "UserProfile" },
+      "description": "User profiles scoped to owner or admin."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "AdminRecord" },
+      "description": "Trusted admin allowlist."
+    },
+    "/users/{userId}/instagram_accounts/{accountId}": {
+      "schema": { "$ref": "InstagramAccount" },
+      "description": "Connected Instagram accounts for the user."
+    },
+    "/users/{userId}/follower_snapshots/{snapshotId}": {
+      "schema": { "$ref": "FollowerSnapshot" },
+      "description": "Daily/weekly follower and reach snapshots."
+    },
+    "/users/{userId}/post_analytics/{postId}": {
+      "schema": { "$ref": "PostAnalytics" },
+      "description": "Post performance metrics for Engagement Analyzer."
+    },
+    "/users/{userId}/hashtag_collections/{collectionId}": {
+      "schema": { "$ref": "HashtagCollection" },
+      "description": "Saved hashtag collections."
+    },
+    "/users/{userId}/saved_captions/{captionId}": {
+      "schema": { "$ref": "SavedCaption" },
+      "description": "Saved AI captions."
+    },
+    "/users/{userId}/content_calendar/{itemId}": {
+      "schema": { "$ref": "ContentCalendarItem" },
+      "description": "Content planner calendar entries."
+    },
+    "/users/{userId}/competitor_analyses/{analysisId}": {
+      "schema": { "$ref": "CompetitorAnalysis" },
+      "description": "Public competitor analysis records."
+    },
+    "/users/{userId}/notifications/{notificationId}": {
+      "schema": { "$ref": "AppNotification" },
+      "description": "User notifications and reminders."
+    },
+    "/users/{userId}/activity_logs/{logId}": {
+      "schema": { "$ref": "UserActivity" },
+      "description": "User activity history."
+    },
+    "/app_settings/{settingId}": {
+      "schema": { "$ref": "AppSettings" },
+      "description": "Global application settings."
+    },
+    "/admin_logs/{logId}": {
+      "schema": { "$ref": "AdminActivityLog" },
+      "description": "Admin audit and error logs."
+    }
+  }
+}
