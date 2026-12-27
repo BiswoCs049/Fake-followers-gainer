@@ -1,10 +1,10 @@
 # GramPulse — Organic Instagram Growth Assistant
 
-[![Download GramPulse APK](https://img.shields.io/badge/Download-GramPulse--debug.apk-D81B60?style=for-the-badge&logo=android&logoColor=white)](DIRECT_APK_DOWNLOAD_URL)
+[![Download latest.apk](https://img.shields.io/badge/Download-latest.apk%20(32%20MB)-D81B60?style=for-the-badge&logo=android&logoColor=white)](apk/latest.apk?raw=true)
 
-**Direct APK Download:** [Download GramPulse-debug.apk](DIRECT_APK_DOWNLOAD_URL)
+**Direct APK Download:** [**Download `latest.apk`**](apk/latest.apk?raw=true) · [View `apk/latest.apk` file](apk/latest.apk)
 
-> Built automatically on every push via GitHub Actions (`.github/workflows/release-apk.yml`). If you just pushed this repository for the first time, wait ~2–3 minutes for the **Build & Release Android APK** workflow in the **Actions** tab to finish—the link above and the **Releases** sidebar will automatically point directly to **`GramPulse-debug.apk`**.
+> Click **Download `latest.apk`** above to download the compiled Android installer (`com.aistudio.grampulse.vkpwrm`) directly from this GitHub repository and install it on Android 7.0+ (API 24+).
 
 ---
 
@@ -32,9 +32,8 @@ Requirements: Android SDK and JDK 21.
 # Restore the debug signing keystore if not present
 base64 -d debug.keystore.base64 > debug.keystore
 
-# Build the debug APK
-./gradlew :app:assembleDebug
+# Build the debug APK and refresh apk/latest.apk
+./gradlew exportLatestApk
 ```
 
-The compiled APK will be generated at:
-`app/build/outputs/apk/debug/app-debug.apk`
+The compiled APK is generated at `app/build/outputs/apk/debug/app-debug.apk` and copied to `apk/latest.apk`.
