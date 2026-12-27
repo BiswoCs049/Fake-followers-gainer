@@ -1,28 +1,21 @@
 # GramPulse — Organic Instagram Growth Assistant
 
+[![Download GramPulse APK](https://img.shields.io/badge/Download-GramPulse--debug.apk-D81B60?style=for-the-badge&logo=android&logoColor=white)](DIRECT_APK_DOWNLOAD_URL)
+
+**Direct APK Download:** [Download GramPulse-debug.apk](DIRECT_APK_DOWNLOAD_URL)
+
+> Built automatically on every push via GitHub Actions (`.github/workflows/release-apk.yml`). If you just pushed this repository for the first time, wait ~2–3 minutes for the **Build & Release Android APK** workflow in the **Actions** tab to finish—the link above and the **Releases** sidebar will automatically point directly to **`GramPulse-debug.apk`**.
+
+---
+
+## Overview
+
 GramPulse is a native Android application built with Kotlin and Jetpack Compose (Material 3) that helps creators grow organically with AI-powered captions and hashtags, growth & engagement analytics, a monthly content planner, public competitor benchmarks, PDF analytics exports, and Meta Instagram Graph API integration.
-
----
-
-## Download Direct APK
-
-When this repository is pushed to GitHub, the GitHub Actions workflow (`.github/workflows/release-apk.yml`) automatically compiles **`GramPulse-debug.apk`** and attaches it directly to the repository's **Releases** page:
-
-1. Open **Releases → `GramPulse Latest APK`** in the right-hand sidebar of this GitHub repository page.
-2. Click **`GramPulse-debug.apk`** under **Assets** to download the APK directly.
-3. For a shareable direct-download URL, use:
-   ```text
-   https://github.com/<your-username>/<your-repo>/releases/latest/download/GramPulse-debug.apk
-   ```
-
-> **Note:** You can also download the APK artifact from the **Actions** tab after any workflow run completes, or generate an APK/AAB directly from the Google AI Studio settings menu.
-
----
 
 ## Key Features
 
 - **Google Sign-In & Cloud Sync**: Secure authentication via Credential Manager and Cloud Firestore.
-- **Dashboard & Analytics**: Follower growth trends, reach, engagement rate, and top-performing post insights.
+- **Dashboard & Analytics**: Follower growth trends, daily/weekly/30-day velocity, reach, engagement rate, and top-performing format insights.
 - **AI Studio (Gemini)**: Topic-based hashtag grouping (popular, medium, niche) and multi-style caption generation across 8 post formats.
 - **Monthly Content Planner**: Schedule Reels/posts, manage draft captions, reminders, and publishing status.
 - **Profile Optimization & Public Competitor Analysis**: Bio/CTA checklists and policy-compliant public profile benchmarking.
