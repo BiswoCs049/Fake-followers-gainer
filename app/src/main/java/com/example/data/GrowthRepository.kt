@@ -2,6 +2,7 @@ package com.example.data
 
 import android.content.Context
 import com.example.R
+import com.example.core.GrowthAnalyticsCalculator
 import com.example.core.OperationType
 import com.example.core.SecureTokenVault
 import com.example.core.handleFirestoreError
@@ -346,6 +347,7 @@ class GrowthRepository(
                 "Visual storyteller sharing daily light, creator workflows & travel reels. New guide below!"
             }.take(500)
 
+            val seed = GrowthAnalyticsCalculator.demoSeedData()
             val batch = db.batch()
             val accountRef = db.collection("users").document(uid)
                 .collection("instagram_accounts").document(accountId)
@@ -362,13 +364,13 @@ class GrowthRepository(
                     "profilePictureUrl" to "",
                     "connectionMode" to "DEMO",
                     "connectionStatus" to "CONNECTED",
-                    "followersCount" to 12480L,
+                    "followersCount" to seed.finalFollowers,
                     "followingCount" to 428L,
                     "mediaCount" to 146L,
                     "reach30d" to 84200L,
                     "impressions30d" to 128400L,
                     "profileVisits30d" to 3640L,
-                    "engagementRate" to 5.42,
+                    "engagementRate" to seed.baselineEngagementRate,
                     "tokenExpiresAtMillis" to 0L,
                     "createdAt" to FieldValue.serverTimestamp(),
                     "updatedAt" to FieldValue.serverTimestamp()
@@ -378,8 +380,8 @@ class GrowthRepository(
             // Seed 14-day organic growth snapshots
             val fmt = SimpleDateFormat("yyyy-MM-dd", Locale.US)
             val cal = Calendar.getInstance()
-            val gains = listOf(42L, 58L, 35L, 84L, 112L, 67L, 95L, 128L, 74L, 146L, 118L, 162L, 134L, 185L)
-            var runningFollowers = 11040L
+            val gains = seed.dailyGains
+            var runningFollowers = seed.initialFollowers
             for (i in gains.indices) {
                 val snapCal = (cal.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, -(gains.size - 1 - i)) }
                 runningFollowers += gains[i]
@@ -416,7 +418,7 @@ class GrowthRepository(
                 val saves = (likes * 0.24).toLong()
                 val shares = (likes * 0.14).toLong()
                 val reach = likes * 14L
-                val er = ((likes + comments + saves + shares).toDouble() / reach.coerceAtLeast(1L)) * 100.0
+                val er = GrowthAnalyticsCalculator.computePostEngagementRate(likes, comments, saves, shares, reach)
                 val postRef = db.collection("users").document(uid)
                     .collection("post_analytics").document("post_${accountId}_$idx")
                 batch.set(
@@ -481,12 +483,19 @@ class GrowthRepository(
         val uid = auth.currentUser?.uid ?: return Result.failure(IllegalStateException("Unauthenticated"))
         val cleanIgId = igUserId.trim()
         val cleanToken = accessToken.trim()
-        require(cleanIgId.isNotEmpty() && cleanToken.isNotEmpty()) {
-            "Instagram Business User ID and OAuth Access Token are required."
-        }
         val accountId = "meta_${cleanIgId.replace(Regex("[^a-zA-Z0-9_\\-]"), "_")}"
         val path = "users/$uid/instagram_accounts/$accountId"
         return try {
+            require(cleanIgId.isNotEmpty() && cleanToken.isNotEmpty()) {
+                "Instagram Business User ID and OAuth Access Token are required."
+            }
+            val existingAccountSnap = runCatching {
+                db.collection("users").document(uid)
+                    .collection("instagram_accounts").document(accountId).get().await()
+            }.getOrNull()
+            val previousFollowers = existingAccountSnap?.getLong("followersCount")
+            val isFirstConnection = existingAccountSnap?.exists() != true
+
             val profile = metaApi.getAccountProfile(igUserId = cleanIgId, accessToken = cleanToken)
             val media = runCatching {
                 metaApi.getRecentMedia(igUserId = cleanIgId, accessToken = cleanToken)
@@ -502,10 +511,13 @@ class GrowthRepository(
             val profileViews = insights.firstOrNull { it.name == "profile_views" }?.values?.sumOf { it.value }
                 ?: (profile.followersCount * 0.08).toLong()
 
-            val avgEngagement = if (media.isNotEmpty() && profile.followersCount > 0L) {
-                val totalInteractions = media.sumOf { it.likeCount + it.commentsCount }
-                ((totalInteractions.toDouble() / media.size) / profile.followersCount.toDouble()) * 100.0
-            } else 3.2
+            val totalInteractions = media.sumOf { it.likeCount + it.commentsCount }
+            val avgEngagement = GrowthAnalyticsCalculator.computeAccountEngagementRate(
+                totalInteractionsAcrossMedia = totalInteractions,
+                mediaCount = media.size,
+                followersCount = profile.followersCount
+            )
+            val dailyNetGain = GrowthAnalyticsCalculator.computeOAuthNetGain(previousFollowers, profile.followersCount)
 
             // Encrypt and store token locally in Android Keystore vault (never in Firestore!)
             tokenVault.saveToken(accountId, cleanToken)
@@ -532,7 +544,7 @@ class GrowthRepository(
                     "reach30d" to reach,
                     "impressions30d" to impressions,
                     "profileVisits30d" to profileViews,
-                    "engagementRate" to avgEngagement.coerceIn(0.0, 100.0),
+                    "engagementRate" to avgEngagement,
                     "tokenExpiresAtMillis" to (System.currentTimeMillis() + 60L * 24L * 3600L * 1000L),
                     "createdAt" to FieldValue.serverTimestamp(),
                     "updatedAt" to FieldValue.serverTimestamp()
@@ -542,16 +554,16 @@ class GrowthRepository(
             val todayLabel = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Calendar.getInstance().time)
             batch.set(
                 db.collection("users").document(uid)
-                    .collection("follower_snapshots").document("snap_${accountId}_latest"),
+                    .collection("follower_snapshots").document("snap_${accountId}_$todayLabel"),
                 mapOf(
                     "userId" to uid,
                     "accountId" to accountId,
                     "dateLabel" to todayLabel,
                     "followers" to profile.followersCount,
-                    "netGain" to 0L,
+                    "netGain" to dailyNetGain,
                     "reach" to reach,
                     "impressions" to impressions,
-                    "engagementRate" to avgEngagement.coerceIn(0.0, 100.0),
+                    "engagementRate" to avgEngagement,
                     "createdAt" to FieldValue.serverTimestamp()
                 )
             )
@@ -585,13 +597,15 @@ class GrowthRepository(
                 )
             }
 
-            batch.update(
-                db.collection("users").document(uid),
-                mapOf(
-                    "connectedAccountsCount" to FieldValue.increment(1L),
-                    "updatedAt" to FieldValue.serverTimestamp()
+            if (isFirstConnection) {
+                batch.update(
+                    db.collection("users").document(uid),
+                    mapOf(
+                        "connectedAccountsCount" to FieldValue.increment(1L),
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
                 )
-            )
+            }
 
             batch.commit().await()
             recordUserActivity(uid, "Connected Meta OAuth", "Connected @${profile.username} via Meta Graph API")
@@ -609,10 +623,19 @@ class GrowthRepository(
         val path = "users/$uid/instagram_accounts/$accountId"
         return try {
             tokenVault.clearToken(accountId)
-            db.collection("users").document(uid)
-                .collection("instagram_accounts").document(accountId)
-                .delete()
-                .await()
+            val batch = db.batch()
+            batch.delete(
+                db.collection("users").document(uid)
+                    .collection("instagram_accounts").document(accountId)
+            )
+            batch.update(
+                db.collection("users").document(uid),
+                mapOf(
+                    "connectedAccountsCount" to FieldValue.increment(-1L),
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            )
+            batch.commit().await()
             recordUserActivity(uid, "Disconnected Account", "Disconnected Instagram account $accountId")
             Result.success(Unit)
         } catch (e: CancellationException) {

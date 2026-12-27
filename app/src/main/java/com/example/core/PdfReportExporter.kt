@@ -32,9 +32,10 @@ object PdfReportExporter {
             val file = File(reportsDir, "GramPulse_${safeHandle}_$timestamp.pdf")
 
             val doc = PdfDocument()
-            val pageInfo = PdfDocument.PageInfo.Builder(595, 842, 1).create()
-            val page = doc.startPage(pageInfo)
-            val canvas = page.canvas
+            try {
+                val pageInfo = PdfDocument.PageInfo.Builder(595, 842, 1).create()
+                val page = doc.startPage(pageInfo)
+                val canvas = page.canvas
 
             val titlePaint = Paint().apply {
                 color = Color.parseColor("#130F28")
@@ -126,11 +127,13 @@ object PdfReportExporter {
                 }
             }
 
-            doc.finishPage(page)
-            FileOutputStream(file).use { out ->
-                doc.writeTo(out)
+                doc.finishPage(page)
+                FileOutputStream(file).use { out ->
+                    doc.writeTo(out)
+                }
+            } finally {
+                runCatching { doc.close() }
             }
-            doc.close()
 
             val uri = FileProvider.getUriForFile(
                 context,
@@ -155,7 +158,7 @@ object PdfReportExporter {
         context.startActivity(chooser)
     }
 
-    private fun wrapText(text: String, maxChars: Int): List<String> {
+    internal fun wrapText(text: String, maxChars: Int): List<String> {
         val lines = mutableListOf<String>()
         for (paragraph in text.split("\n")) {
             var remaining = paragraph.trim()

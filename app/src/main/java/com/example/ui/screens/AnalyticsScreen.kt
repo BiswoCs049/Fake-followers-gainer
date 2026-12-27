@@ -54,6 +54,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.core.GrowthAnalyticsCalculator
 import com.example.model.CompetitorAnalysis
 import com.example.model.CompetitorInsightResult
 import com.example.model.FollowerSnapshot
@@ -149,21 +150,42 @@ private fun GrowthAnalyzerTab(
                     Text("Followers Growth Over Time", style = MaterialTheme.typography.titleMedium)
                     FollowerGrowthLineChart(snapshots = snapshots)
                     if (snapshots.isNotEmpty()) {
-                        val totalGain = snapshots.sumOf { it.netGain }
-                        val avgDaily = totalGain.toDouble() / snapshots.size.coerceAtLeast(1)
+                        val summary = remember(snapshots) {
+                            GrowthAnalyticsCalculator.computeGrowthSummary(snapshots)
+                        }
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text(
-                                text = "Period Net Gain: ${if (totalGain >= 0) "+$totalGain" else "$totalGain"}",
+                                text = "Latest Day: ${GrowthAnalyticsCalculator.formatSignedDelta(summary.dailyGain)}",
                                 style = MaterialTheme.typography.labelLarge,
-                                color = growthColors.positive
+                                color = if (summary.dailyGain >= 0L) growthColors.positive else MaterialTheme.colorScheme.error
                             )
                             Text(
-                                text = "Avg ${String.format(Locale.US, "%.1f", avgDaily)}/day",
+                                text = "7D: ${GrowthAnalyticsCalculator.formatSignedDelta(summary.weeklyGain)}",
                                 style = MaterialTheme.typography.labelLarge,
                                 color = MaterialTheme.colorScheme.primary
+                            )
+                            Text(
+                                text = "Period: ${GrowthAnalyticsCalculator.formatSignedDelta(summary.periodNetGain)} (${GrowthAnalyticsCalculator.formatGrowthPercent(summary.growthRatePercent)})",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = if (summary.isIncreasing) growthColors.positive else MaterialTheme.colorScheme.error
+                            )
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = "Avg ${String.format(Locale.US, "%.1f", summary.avgDailyGain)}/day",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                text = "30D Pace Projection: ${formatCompactCount(summary.projected30DayFollowers)}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.secondary
                             )
                         }
                     }
@@ -243,9 +265,7 @@ private fun EngagementAnalyzerTab(
     activeAccount: InstagramAccount?
 ) {
     val growthColors = LocalGrowthColors.current
-    val reelAvg = posts.filter { it.mediaType == "REEL" }.map { it.engagementRate }.average().takeIf { !it.isNaN() } ?: 0.0
-    val carouselAvg = posts.filter { it.mediaType == "CAROUSEL" }.map { it.engagementRate }.average().takeIf { !it.isNaN() } ?: 0.0
-    val imageAvg = posts.filter { it.mediaType == "IMAGE" }.map { it.engagementRate }.average().takeIf { !it.isNaN() } ?: 0.0
+    val breakdown = remember(posts) { GrowthAnalyticsCalculator.computeFormatAverages(posts) }
 
     LazyColumn(
         contentPadding = PaddingValues(16.dp),
@@ -263,12 +283,12 @@ private fun EngagementAnalyzerTab(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Text("Format Engagement Comparison", style = MaterialTheme.typography.titleMedium)
-                    FormatComparisonBar("Reels", reelAvg, growthColors.chartCoral)
-                    FormatComparisonBar("Carousels", carouselAvg, growthColors.chartViolet)
-                    FormatComparisonBar("Photos", imageAvg, growthColors.chartAmber)
-                    if (activeAccount != null) {
+                    FormatComparisonBar("Reels", breakdown.reelAverageEr, growthColors.chartCoral)
+                    FormatComparisonBar("Carousels", breakdown.carouselAverageEr, growthColors.chartViolet)
+                    FormatComparisonBar("Photos", breakdown.imageAverageEr, growthColors.chartAmber)
+                    if (activeAccount != null && posts.isNotEmpty()) {
                         Text(
-                            text = "Tip: Prioritize formats with the highest save-to-reach ratio to trigger Explore & Reels organic distribution.",
+                            text = "Top Format: ${breakdown.bestFormat} (${String.format(Locale.US, "%.2f%%", breakdown.bestFormatEr)} ER) — prioritize high save-to-reach formats for Explore & Reels distribution.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
